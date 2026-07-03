@@ -1,0 +1,1080 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AURELIA — a living nebula</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Michroma&family=Instrument+Sans:wght@400;500&family=Cormorant+Garamond:ital,wght@1,500&display=swap" rel="stylesheet">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #030108; }
+  #scene { position: fixed; inset: 0; display: block; cursor: grab; }
+  #scene.dragging { cursor: grabbing; }
+  #scene.hovering { cursor: pointer; }
+
+  #veil {
+    position: fixed; inset: 0; background: #030108; z-index: 20;
+    pointer-events: none; transition: opacity 2.8s ease;
+  }
+
+  .hud { position: fixed; z-index: 10; pointer-events: none; color: #cfd6ec; }
+
+  #title {
+    top: 34px; left: 40px; opacity: 0;
+    animation: rise 2.2s ease 0.8s forwards;
+  }
+  #title h1 {
+    font-family: 'Michroma', sans-serif; font-weight: 400;
+    font-size: 21px; letter-spacing: 0.62em; color: #e8ecff;
+    text-shadow: 0 0 24px rgba(140, 160, 255, 0.55);
+  }
+  #title p {
+    font-family: 'Instrument Sans', sans-serif; font-size: 12px;
+    letter-spacing: 0.34em; text-transform: uppercase;
+    color: rgba(178, 190, 230, 0.62); margin-top: 10px;
+  }
+
+  #hint {
+    bottom: 30px; left: 50%; transform: translateX(-50%);
+    font-family: 'Instrument Sans', sans-serif; font-size: 11.5px;
+    letter-spacing: 0.28em; text-transform: uppercase;
+    color: rgba(170, 182, 222, 0.5); white-space: nowrap;
+    opacity: 0; animation: rise 2.2s ease 1.6s forwards;
+  }
+  #hint span { color: rgba(210, 220, 255, 0.75); }
+
+  #label {
+    position: fixed; z-index: 10; pointer-events: none;
+    opacity: 0; filter: blur(7px);
+    transition: opacity 0.55s ease, filter 0.55s ease, margin-top 0.55s ease;
+    margin-top: 8px;
+    transform: translate(-50%, -100%); text-align: center;
+    width: 340px;
+  }
+  #label::before {
+    content: ''; position: absolute; inset: -34px -14px -22px;
+    background: radial-gradient(closest-side, rgba(6, 4, 18, 0.66), rgba(6, 4, 18, 0));
+    z-index: -1;
+  }
+  #label .name {
+    font-family: 'Michroma', sans-serif; font-size: 13px;
+    letter-spacing: 0.5em; color: #f0f3ff;
+    text-shadow: 0 0 18px rgba(150, 170, 255, 0.8);
+  }
+  #label .desc {
+    font-family: 'Instrument Sans', sans-serif; font-size: 10px;
+    letter-spacing: 0.3em; text-transform: uppercase;
+    color: rgba(185, 196, 235, 0.72); margin-top: 7px;
+  }
+  #label .quote {
+    font-family: 'Cormorant Garamond', serif; font-style: italic;
+    font-size: 17px; line-height: 1.5; color: rgba(232, 236, 255, 0.92);
+    margin: 12px auto 0; max-width: 320px;
+    text-shadow: 0 0 22px rgba(130, 150, 255, 0.45), 0 1px 12px rgba(0, 0, 0, 0.8);
+  }
+  #label .source {
+    font-family: 'Instrument Sans', sans-serif; font-size: 9.5px;
+    letter-spacing: 0.28em; text-transform: uppercase;
+    color: rgba(168, 180, 225, 0.6); margin-top: 8px;
+  }
+  #label .tick {
+    width: 1px; height: 26px; margin: 10px auto 0;
+    background: linear-gradient(to bottom, rgba(200,210,255,0.7), transparent);
+  }
+  #label.visible { opacity: 1; filter: blur(0); margin-top: 0; }
+
+  #focus-note {
+    top: 34px; right: 40px; text-align: right;
+    font-family: 'Instrument Sans', sans-serif; font-size: 11px;
+    letter-spacing: 0.3em; text-transform: uppercase;
+    color: rgba(170, 182, 222, 0.55);
+    opacity: 0; transition: opacity 0.6s ease;
+  }
+  #focus-note.visible { opacity: 1; }
+  #focus-note b {
+    display: block; font-family: 'Michroma', sans-serif; font-weight: 400;
+    font-size: 14px; letter-spacing: 0.45em; color: #eef1ff; margin-bottom: 8px;
+    text-shadow: 0 0 18px rgba(150, 170, 255, 0.7);
+  }
+
+  #cosmos-quote {
+    bottom: 76px; right: 40px; text-align: right; max-width: 300px;
+    opacity: 0; animation: rise 2.6s ease 2.6s forwards;
+  }
+  #cosmos-quote .q {
+    font-family: 'Cormorant Garamond', serif; font-style: italic;
+    font-size: 15.5px; line-height: 1.55; color: rgba(216, 224, 255, 0.6);
+    text-shadow: 0 0 18px rgba(120, 140, 235, 0.35);
+  }
+  #cosmos-quote .s {
+    font-family: 'Instrument Sans', sans-serif; font-size: 9px;
+    letter-spacing: 0.28em; text-transform: uppercase;
+    color: rgba(168, 180, 225, 0.42); margin-top: 7px;
+  }
+
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(14px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  #hint { animation-name: riseCentered; }
+  @keyframes riseCentered {
+    from { opacity: 0; transform: translate(-50%, 14px); }
+    to   { opacity: 1; transform: translate(-50%, 0); }
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div id="veil"></div>
+<div id="title" class="hud">
+  <h1>AURELIA</h1>
+  <p>a living nebula</p>
+</div>
+<div id="hint" class="hud">drag to orbit &nbsp;·&nbsp; scroll to dive &nbsp;·&nbsp; <span>click a world to follow it</span> &nbsp;·&nbsp; click the void to let go</div>
+<div id="label"><div class="name"></div><div class="desc"></div><div class="quote"></div><div class="source"></div><div class="tick"></div></div>
+<div id="focus-note" class="hud"><b></b>following &nbsp;·&nbsp; click the void to release</div>
+<div id="cosmos-quote" class="hud">
+  <div class="q">“Hold infinity in the palm of your hand,<br>and eternity in an hour”</div>
+  <div class="s">Blake · Auguries of Innocence</div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+
+/* ============================================================
+   AURELIA — a living nebula
+   ============================================================ */
+
+const canvas = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 4000);
+camera.position.set(-38, 26, 88);
+
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.dampingFactor = 0.045;
+controls.minDistance = 9;
+controls.maxDistance = 420;
+controls.autoRotate = true;
+controls.autoRotateSpeed = 0.28;
+controls.enablePan = false;
+
+/* ---------- shared GLSL: simplex noise + fbm ---------- */
+const NOISE_GLSL = `
+vec3 mod289(vec3 x){ return x - floor(x * (1.0/289.0)) * 289.0; }
+vec4 mod289(vec4 x){ return x - floor(x * (1.0/289.0)) * 289.0; }
+vec4 permute(vec4 x){ return mod289(((x*34.0)+1.0)*x); }
+vec4 taylorInvSqrt(vec4 r){ return 1.79284291400159 - 0.85373472095314 * r; }
+float snoise(vec3 v){
+  const vec2 C = vec2(1.0/6.0, 1.0/3.0);
+  const vec4 D = vec4(0.0, 0.5, 1.0, 2.0);
+  vec3 i  = floor(v + dot(v, C.yyy));
+  vec3 x0 = v - i + dot(i, C.xxx);
+  vec3 g = step(x0.yzx, x0.xyz);
+  vec3 l = 1.0 - g;
+  vec3 i1 = min(g.xyz, l.zxy);
+  vec3 i2 = max(g.xyz, l.zxy);
+  vec3 x1 = x0 - i1 + C.xxx;
+  vec3 x2 = x0 - i2 + C.yyy;
+  vec3 x3 = x0 - D.yyy;
+  i = mod289(i);
+  vec4 p = permute(permute(permute(
+        i.z + vec4(0.0, i1.z, i2.z, 1.0))
+      + i.y + vec4(0.0, i1.y, i2.y, 1.0))
+      + i.x + vec4(0.0, i1.x, i2.x, 1.0));
+  float n_ = 0.142857142857;
+  vec3 ns = n_ * D.wyz - D.xzx;
+  vec4 j = p - 49.0 * floor(p * ns.z * ns.z);
+  vec4 x_ = floor(j * ns.z);
+  vec4 y_ = floor(j - 7.0 * x_);
+  vec4 x = x_ * ns.x + ns.yyyy;
+  vec4 y = y_ * ns.x + ns.yyyy;
+  vec4 h = 1.0 - abs(x) - abs(y);
+  vec4 b0 = vec4(x.xy, y.xy);
+  vec4 b1 = vec4(x.zw, y.zw);
+  vec4 s0 = floor(b0) * 2.0 + 1.0;
+  vec4 s1 = floor(b1) * 2.0 + 1.0;
+  vec4 sh = -step(h, vec4(0.0));
+  vec4 a0 = b0.xzyw + s0.xzyw * sh.xxyy;
+  vec4 a1 = b1.xzyw + s1.xzyw * sh.zzww;
+  vec3 p0 = vec3(a0.xy, h.x);
+  vec3 p1 = vec3(a0.zw, h.y);
+  vec3 p2 = vec3(a1.xy, h.z);
+  vec3 p3 = vec3(a1.zw, h.w);
+  vec4 norm = taylorInvSqrt(vec4(dot(p0,p0), dot(p1,p1), dot(p2,p2), dot(p3,p3)));
+  p0 *= norm.x; p1 *= norm.y; p2 *= norm.z; p3 *= norm.w;
+  vec4 m = max(0.6 - vec4(dot(x0,x0), dot(x1,x1), dot(x2,x2), dot(x3,x3)), 0.0);
+  m = m * m;
+  return 42.0 * dot(m*m, vec4(dot(p0,x0), dot(p1,x1), dot(p2,x2), dot(p3,x3)));
+}
+float fbm(vec3 p){
+  float f = 0.0;
+  float a = 0.5;
+  for (int i = 0; i < 5; i++){
+    f += a * snoise(p);
+    p *= 2.03;
+    a *= 0.5;
+  }
+  return f;
+}
+`;
+
+const clock = new THREE.Clock();
+const timeUniforms = []; // every uniform set that owns a uTime
+function trackTime(u){ timeUniforms.push(u); return u; }
+
+/* ============================================================
+   1. NEBULA SKY — a vast domain-warped fbm dome
+   ============================================================ */
+const skyUniforms = trackTime({
+  uTime:  { value: 0 },
+  uBase:  { value: new THREE.Color('#070318') },
+  uTeal:  { value: new THREE.Color('#14638a') },
+  uViolet:{ value: new THREE.Color('#5a1e96') },
+  uRose:  { value: new THREE.Color('#a83a72') },
+});
+const skyMat = new THREE.ShaderMaterial({
+  uniforms: skyUniforms,
+  side: THREE.BackSide,
+  depthWrite: false,
+  vertexShader: `
+    varying vec3 vDir;
+    void main(){
+      vDir = normalize(position);
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: NOISE_GLSL + `
+    uniform float uTime;
+    uniform vec3 uBase, uTeal, uViolet, uRose;
+    varying vec3 vDir;
+    void main(){
+      vec3 d = normalize(vDir);
+      float t = uTime * 0.008;
+      // domain warp for wispy structure
+      vec3 q = vec3(
+        fbm(d * 2.1 + vec3(0.0, t, 0.0)),
+        fbm(d * 2.1 + vec3(5.2, 1.3, t)),
+        fbm(d * 2.1 + vec3(t, 9.1, 2.8))
+      );
+      float n1 = fbm(d * 2.6 + q * 1.6 + vec3(t * 2.0));
+      float n2 = fbm(d * 5.0 - q * 2.2 + vec3(1.7, -t * 3.0, 4.2));
+
+      vec3 col = uBase;
+      col = mix(col, uViolet, smoothstep(-0.25, 0.65, n1) * 0.95);
+      col = mix(col, uTeal,   smoothstep(-0.05, 0.75, n2) * 0.8);
+      col = mix(col, uRose,   smoothstep(0.25, 0.9, n1 * 0.5 + n2 * 0.5) * 0.75);
+      // bright filaments
+      float fil = smoothstep(0.45, 0.85, n2) * smoothstep(0.15, 0.7, n1);
+      col += vec3(0.5, 0.42, 0.74) * fil * 1.05;
+      // scattered starlight warming the densest folds
+      float ember = smoothstep(0.5, 0.95, n1) * smoothstep(0.4, 0.8, n2);
+      col += vec3(0.55, 0.3, 0.42) * ember * 0.5;
+      // keep the void deep
+      float depth = smoothstep(0.55, -0.55, n1);
+      col = mix(col, uBase * 0.55, depth * 0.55);
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `,
+});
+scene.add(new THREE.Mesh(new THREE.IcosahedronGeometry(1600, 4), skyMat));
+
+/* ============================================================
+   2. STARFIELD — 7000 twinkling stars in a deep shell
+   ============================================================ */
+function makeStars(count, rMin, rMax, sizeMin, sizeMax){
+  const geo = new THREE.BufferGeometry();
+  const pos = new Float32Array(count * 3);
+  const col = new Float32Array(count * 3);
+  const size = new Float32Array(count);
+  const phase = new Float32Array(count);
+  const starTints = [
+    new THREE.Color('#ffffff'), new THREE.Color('#b8d4ff'),
+    new THREE.Color('#ffdfa8'), new THREE.Color('#a8f0ff'),
+    new THREE.Color('#f0c0ff'), new THREE.Color('#ffb8c8'),
+  ];
+  for (let i = 0; i < count; i++){
+    // uniform direction, radius biased outward
+    const v = new THREE.Vector3().randomDirection();
+    const r = rMin + (rMax - rMin) * Math.cbrt(Math.random());
+    pos[i*3] = v.x * r; pos[i*3+1] = v.y * r; pos[i*3+2] = v.z * r;
+    const tint = starTints[Math.floor(Math.random() * starTints.length)];
+    const b = 0.95 + Math.random() * 0.85;
+    col[i*3] = tint.r * b; col[i*3+1] = tint.g * b; col[i*3+2] = tint.b * b;
+    size[i] = sizeMin + Math.random() * (sizeMax - sizeMin);
+    phase[i] = Math.random() * Math.PI * 2;
+  }
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
+  geo.setAttribute('aPhase', new THREE.BufferAttribute(phase, 1));
+  const uniforms = trackTime({ uTime: { value: 0 } });
+  const mat = new THREE.ShaderMaterial({
+    uniforms,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    vertexShader: `
+      attribute float aSize;
+      attribute float aPhase;
+      uniform float uTime;
+      varying vec3 vColor;
+      varying float vTwinkle;
+      void main(){
+        vColor = color;
+        vTwinkle = 0.55 + 0.45 * sin(uTime * (0.4 + fract(aPhase) * 1.6) + aPhase * 13.0);
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        gl_PointSize = aSize * (420.0 / -mv.z);
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: `
+      varying vec3 vColor;
+      varying float vTwinkle;
+      void main(){
+        vec2 uv = gl_PointCoord - 0.5;
+        float d = length(uv);
+        float core = smoothstep(0.5, 0.0, d);
+        core *= core;
+        // subtle 4-point flare
+        float flare = max(0.0, 1.0 - abs(uv.x) * 14.0) * max(0.0, 0.5 - d) * 0.8
+                    + max(0.0, 1.0 - abs(uv.y) * 14.0) * max(0.0, 0.5 - d) * 0.8;
+        gl_FragColor = vec4(vColor * (core + flare) * vTwinkle, 1.0);
+      }
+    `,
+    vertexColors: true,
+  });
+  return new THREE.Points(geo, mat);
+}
+scene.add(makeStars(5200, 500, 1400, 1.8, 5.4));
+scene.add(makeStars(1600, 180, 520, 1.3, 3.4));
+
+/* ============================================================
+   3. NEBULA CLOUD BILLBOARDS — volumetric depth inside the dome
+   ============================================================ */
+function softCloudTexture(){
+  const s = 256;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = s;
+  const ctx = cv.getContext('2d');
+  const g = ctx.createRadialGradient(s/2, s/2, 0, s/2, s/2, s/2);
+  g.addColorStop(0, 'rgba(255,255,255,0.85)');
+  g.addColorStop(0.35, 'rgba(255,255,255,0.32)');
+  g.addColorStop(0.7, 'rgba(255,255,255,0.08)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, s, s);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+const cloudTex = softCloudTexture();
+const cloudTints = ['#3a62b4', '#7a3aa8', '#248294', '#a83a72', '#4a4ab4', '#2f7aa4'];
+const cloudSprites = [];
+for (let i = 0; i < 26; i++){
+  const mat = new THREE.SpriteMaterial({
+    map: cloudTex,
+    color: new THREE.Color(cloudTints[i % cloudTints.length]),
+    transparent: true,
+    opacity: 0.20 + Math.random() * 0.16,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    rotation: Math.random() * Math.PI * 2,
+  });
+  const sp = new THREE.Sprite(mat);
+  const v = new THREE.Vector3().randomDirection();
+  const r = 260 + Math.random() * 480;
+  sp.position.set(v.x * r, v.y * r * 0.6, v.z * r);
+  const sc = 220 + Math.random() * 380;
+  sp.scale.set(sc, sc, 1);
+  sp.userData.spin = (Math.random() - 0.5) * 0.012;
+  cloudSprites.push(sp);
+  scene.add(sp);
+}
+
+/* ============================================================
+   4. DRIFTING STARDUST — fine motes breathing through the system
+   ============================================================ */
+function makeDust(count, radius, tint, sizeBase){
+  const geo = new THREE.BufferGeometry();
+  const pos = new Float32Array(count * 3);
+  const phase = new Float32Array(count);
+  const size = new Float32Array(count);
+  for (let i = 0; i < count; i++){
+    const v = new THREE.Vector3().randomDirection();
+    const r = radius * Math.cbrt(Math.random());
+    pos[i*3] = v.x * r; pos[i*3+1] = v.y * r * 0.45; pos[i*3+2] = v.z * r;
+    phase[i] = Math.random() * Math.PI * 2;
+    size[i] = sizeBase * (0.5 + Math.random());
+  }
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('aPhase', new THREE.BufferAttribute(phase, 1));
+  geo.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
+  const uniforms = trackTime({
+    uTime: { value: 0 },
+    uColor: { value: new THREE.Color(tint) },
+  });
+  const mat = new THREE.ShaderMaterial({
+    uniforms,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    vertexShader: `
+      attribute float aPhase;
+      attribute float aSize;
+      uniform float uTime;
+      varying float vAlpha;
+      void main(){
+        vec3 p = position;
+        float t = uTime * 0.12;
+        p.x += sin(t + aPhase * 3.1) * 2.4;
+        p.y += sin(t * 0.7 + aPhase * 5.3) * 1.6;
+        p.z += cos(t * 0.9 + aPhase * 2.2) * 2.4;
+        vAlpha = 0.35 + 0.65 * (0.5 + 0.5 * sin(uTime * 0.5 + aPhase * 7.0));
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        gl_PointSize = aSize * (300.0 / -mv.z);
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uColor;
+      varying float vAlpha;
+      void main(){
+        float d = length(gl_PointCoord - 0.5);
+        float a = smoothstep(0.5, 0.0, d);
+        gl_FragColor = vec4(uColor, 1.0) * a * a * vAlpha;
+      }
+    `,
+  });
+  return new THREE.Points(geo, mat);
+}
+scene.add(makeDust(900, 130, '#6fa8ff', 2.2));
+scene.add(makeDust(700, 110, '#c98fff', 1.8));
+scene.add(makeDust(500, 150, '#7fe8ff', 1.5));
+
+/* ============================================================
+   5. THE SUN — turbulent plasma heart
+   ============================================================ */
+const SUN_RADIUS = 6;
+const sunUniforms = trackTime({
+  uTime: { value: 0 },
+  uDeep: { value: new THREE.Color('#c93a08') },
+  uMid:  { value: new THREE.Color('#ff9a2a') },
+  uHot:  { value: new THREE.Color('#fff3c4') },
+});
+const sunMat = new THREE.ShaderMaterial({
+  uniforms: sunUniforms,
+  vertexShader: `
+    varying vec3 vNormal;
+    varying vec3 vView;
+    void main(){
+      vNormal = normalize(normalMatrix * normal);
+      vec4 mv = modelViewMatrix * vec4(position, 1.0);
+      vView = normalize(-mv.xyz);
+      gl_Position = projectionMatrix * mv;
+    }
+  `,
+  fragmentShader: NOISE_GLSL + `
+    uniform float uTime;
+    uniform vec3 uDeep, uMid, uHot;
+    varying vec3 vNormal;
+    varying vec3 vView;
+    void main(){
+      vec3 n = normalize(vNormal);
+      float t = uTime * 0.14;
+      float turb = fbm(n * 3.2 + vec3(0.0, t, t * 0.6));
+      turb += 0.5 * fbm(n * 7.5 - vec3(t * 0.8, 0.0, t));
+      vec3 col = mix(uDeep, uMid, smoothstep(-0.5, 0.45, turb));
+      col = mix(col, uHot, smoothstep(0.4, 1.0, turb));
+      // limb brightening for a molten rim
+      float rim = 1.0 - max(dot(n, normalize(vView)), 0.0);
+      col += uMid * pow(rim, 2.0) * 0.9;
+      col *= 1.55;
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `,
+});
+const sun = new THREE.Mesh(new THREE.SphereGeometry(SUN_RADIUS, 96, 96), sunMat);
+sun.userData.def = {
+  name: 'SOL', desc: 'the burning heart', radius: SUN_RADIUS,
+  quote: '“The Love which moves the sun and the other stars”',
+  source: 'Dante · Paradiso · trans. Longfellow',
+};
+scene.add(sun);
+
+// atmospheric glow shell
+const sunGlowMat = new THREE.ShaderMaterial({
+  uniforms: { uColor: { value: new THREE.Color('#ff8c3a') } },
+  transparent: true,
+  depthWrite: false,
+  side: THREE.BackSide,
+  blending: THREE.AdditiveBlending,
+  vertexShader: `
+    varying float vIntensity;
+    void main(){
+      vec3 n = normalize(normalMatrix * normal);
+      vec4 mv = modelViewMatrix * vec4(position, 1.0);
+      vIntensity = pow(0.72 - dot(n, normalize(-mv.xyz)), 3.0);
+      gl_Position = projectionMatrix * mv;
+    }
+  `,
+  fragmentShader: `
+    uniform vec3 uColor;
+    varying float vIntensity;
+    void main(){ gl_FragColor = vec4(uColor * max(vIntensity, 0.0) * 1.6, 1.0); }
+  `,
+});
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(SUN_RADIUS * 1.55, 64, 64), sunGlowMat));
+
+// wide corona sprites
+for (const [size, color, opacity] of [
+  [60, '#ff9a40', 0.30],
+  [100, '#ff6a20', 0.14],
+  [170, '#a24a6a', 0.08],
+]){
+  const m = new THREE.SpriteMaterial({
+    map: cloudTex, color: new THREE.Color(color), transparent: true,
+    opacity, blending: THREE.AdditiveBlending, depthWrite: false,
+  });
+  const sp = new THREE.Sprite(m);
+  sp.scale.set(size, size, 1);
+  scene.add(sp);
+}
+
+const sunLight = new THREE.PointLight('#ffd9a0', 2600, 0, 2);
+scene.add(sunLight);
+scene.add(new THREE.AmbientLight('#2a2a55', 0.9));
+
+/* ============================================================
+   6. THE WORLDS — eight jewel-toned planets
+   ============================================================ */
+const PLANETS = [
+  { name: 'MERCURY', desc: 'the ember shard',    radius: 0.95, orbit: 15,  speed: 0.42, spin: 0.30,
+    a: '#4a3228', b: '#c96a3a', rim: '#ff9a5a', bands: 2.0, tilt: 0.03, incline: 0.05,
+    quote: '“Rise from the ground like feather’d Mercury”',
+    source: 'Shakespeare · Henry IV, Part 1' },
+  { name: 'VENUS',   desc: 'the gilded veil',    radius: 1.65, orbit: 21,  speed: 0.31, spin: 0.16,
+    a: '#8a5a20', b: '#ffd9a0', rim: '#ffcf80', bands: 3.2, tilt: 0.05, incline: -0.04,
+    quote: '“Bright star of Venus, fall’n down on the earth”',
+    source: 'Shakespeare · Henry VI, Part 1' },
+  { name: 'EARTH',   desc: 'the blue chord',     radius: 1.75, orbit: 28,  speed: 0.25, spin: 0.55,
+    a: '#0a3a6a', b: '#3ac9a8', rim: '#6ad4ff', bands: 2.4, tilt: 0.41, incline: 0.02,
+    quote: '“The poetry of earth is never dead”',
+    source: 'Keats · On the Grasshopper and Cricket',
+    moons: [{ radius: 0.42, orbit: 3.4, speed: 1.3, color: '#b9bdd4' }] },
+  { name: 'MARS',    desc: 'the rust psalm',     radius: 1.30, orbit: 35,  speed: 0.205, spin: 0.5,
+    a: '#5a1e14', b: '#e07a4a', rim: '#ff8a6a', bands: 2.2, tilt: 0.44, incline: -0.06,
+    quote: '“Cry ‘Havoc!’ and let slip the dogs of war”',
+    source: 'Shakespeare · Julius Caesar' },
+  { name: 'JUPITER', desc: 'the storm titan',    radius: 4.30, orbit: 49,  speed: 0.125, spin: 0.9,
+    a: '#7a4a2a', b: '#f0d9b0', rim: '#ffd9a8', bands: 7.0, tilt: 0.06, incline: 0.035,
+    quote: '“He spoke, and awful bends his sable brows, shakes his ambrosial curls, and gives the nod”',
+    source: 'Homer · Iliad · trans. Alexander Pope' },
+  { name: 'SATURN',  desc: 'the crowned drift',  radius: 3.60, orbit: 65,  speed: 0.095, spin: 0.85,
+    a: '#9a7a4a', b: '#f5e2c0', rim: '#ffe9c0', bands: 6.0, tilt: 0.47, incline: -0.045,
+    quote: '“Gray-hair’d Saturn, quiet as a stone, still as the silence round about his lair”',
+    source: 'Keats · Hyperion',
+    ring: { inner: 1.45, outer: 2.5, color: '#e8cfa0' } },
+  { name: 'URANUS',  desc: 'the tilted mirror',  radius: 2.45, orbit: 80,  speed: 0.07, spin: 0.7,
+    a: '#1a6a7a', b: '#a8f0e8', rim: '#8affe8', bands: 3.0, tilt: 1.71, incline: 0.055,
+    quote: '“Then felt I like some watcher of the skies, when a new planet swims into his ken”',
+    source: 'Keats · On First Looking into Chapman’s Homer',
+    ring: { inner: 1.5, outer: 1.95, color: '#9adfd4' } },
+  { name: 'NEPTUNE', desc: 'the deep hymn',      radius: 2.35, orbit: 94,  speed: 0.055, spin: 0.75,
+    a: '#101a7a', b: '#4a6aef', rim: '#7a9aff', bands: 3.4, tilt: 0.49, incline: -0.03,
+    quote: '“But doth suffer a sea-change into something rich and strange”',
+    source: 'Shakespeare · The Tempest',
+    moons: [{ radius: 0.36, orbit: 3.2, speed: 1.0, color: '#a8c4e8' }] },
+];
+
+const planetVertexShader = `
+  varying vec3 vNormalW;
+  varying vec3 vPosW;
+  varying vec3 vPosL;
+  void main(){
+    vPosL = position;
+    vec4 world = modelMatrix * vec4(position, 1.0);
+    vPosW = world.xyz;
+    vNormalW = normalize(mat3(modelMatrix) * normal);
+    gl_Position = projectionMatrix * viewMatrix * world;
+  }
+`;
+const planetFragmentShader = NOISE_GLSL + `
+  uniform float uTime;
+  uniform vec3 uColorA, uColorB, uRim;
+  uniform float uBands;
+  uniform vec3 uSunPos;
+  varying vec3 vNormalW;
+  varying vec3 vPosW;
+  varying vec3 vPosL;
+  void main(){
+    vec3 n = normalize(vNormalW);
+    vec3 p = normalize(vPosL);
+    // banded surface: stretch noise along latitude, drift slowly
+    float bands = fbm(vec3(p.x * 1.6, p.y * uBands, p.z * 1.6) + vec3(uTime * 0.02, 0.0, uTime * 0.015));
+    bands += 0.35 * fbm(p * 5.0 + vec3(0.0, uTime * 0.03, 0.0));
+    vec3 base = mix(uColorA, uColorB, smoothstep(-0.55, 0.65, bands));
+
+    vec3 lightDir = normalize(uSunPos - vPosW);
+    float diff = max(dot(n, lightDir), 0.0);
+    float wrap = diff * 0.85 + 0.15;
+
+    vec3 viewDir = normalize(cameraPosition - vPosW);
+    float fres = pow(1.0 - max(dot(viewDir, n), 0.0), 3.4);
+
+    // night side keeps a faint self-glow so worlds never go black
+    vec3 col = base * (wrap * 0.80 + 0.13);
+    col += base * 0.10 + uRim * 0.035;
+    col += uRim * fres * (0.20 + 0.28 * diff);
+    // terminator warmth
+    float term = smoothstep(0.0, 0.25, diff) * (1.0 - smoothstep(0.25, 0.7, diff));
+    col += uRim * term * 0.12;
+    // filmic rolloff: keep sunlit faces luminous but never clipped white
+    col = 1.0 - exp(-col * 1.2);
+    // restore chroma the rolloff steals
+    col = mix(vec3(dot(col, vec3(0.299, 0.587, 0.114))), col, 1.22);
+    gl_FragColor = vec4(col, 1.0);
+  }
+`;
+
+const planetMeshes = [];
+const planetSystems = [];
+const orbitGroup = new THREE.Group();
+scene.add(orbitGroup);
+
+for (const def of PLANETS){
+  // inclined orbital plane
+  const plane = new THREE.Group();
+  plane.rotation.x = def.incline;
+  plane.rotation.z = def.incline * 0.6;
+  orbitGroup.add(plane);
+
+  // faint glowing orbit ring
+  const segs = 256;
+  const ringPts = [];
+  for (let i = 0; i <= segs; i++){
+    const a = (i / segs) * Math.PI * 2;
+    ringPts.push(new THREE.Vector3(Math.cos(a) * def.orbit, 0, Math.sin(a) * def.orbit));
+  }
+  const orbitLine = new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints(ringPts),
+    new THREE.LineBasicMaterial({
+      color: new THREE.Color(def.rim), transparent: true, opacity: 0.14,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    })
+  );
+  plane.add(orbitLine);
+
+  // planet pivot
+  const pivot = new THREE.Group();
+  plane.add(pivot);
+
+  const uniforms = trackTime({
+    uTime: { value: 0 },
+    uColorA: { value: new THREE.Color(def.a) },
+    uColorB: { value: new THREE.Color(def.b) },
+    uRim: { value: new THREE.Color(def.rim) },
+    uBands: { value: def.bands },
+    uSunPos: { value: new THREE.Vector3(0, 0, 0) },
+  });
+  const mesh = new THREE.Mesh(
+    new THREE.SphereGeometry(def.radius, 64, 64),
+    new THREE.ShaderMaterial({
+      uniforms,
+      vertexShader: planetVertexShader,
+      fragmentShader: planetFragmentShader,
+    })
+  );
+  mesh.rotation.z = def.tilt;
+  mesh.userData.def = def;
+  pivot.add(mesh);
+
+  // soft atmosphere shell
+  const atmo = new THREE.Mesh(
+    new THREE.SphereGeometry(def.radius * 1.22, 48, 48),
+    new THREE.ShaderMaterial({
+      uniforms: { uColor: { value: new THREE.Color(def.rim) } },
+      transparent: true, depthWrite: false, side: THREE.BackSide,
+      blending: THREE.AdditiveBlending,
+      vertexShader: sunGlowMat.vertexShader,
+      fragmentShader: `
+        uniform vec3 uColor;
+        varying float vIntensity;
+        void main(){ gl_FragColor = vec4(uColor * max(vIntensity, 0.0) * 0.38, 1.0); }
+      `,
+    })
+  );
+  pivot.add(atmo);
+
+  // rings
+  if (def.ring){
+    const inner = def.radius * def.ring.inner;
+    const outer = def.radius * def.ring.outer;
+    const ringGeo = new THREE.RingGeometry(inner, outer, 128, 8);
+    const ringMat = new THREE.ShaderMaterial({
+      uniforms: trackTime({
+        uTime: { value: 0 },
+        uInner: { value: inner },
+        uOuter: { value: outer },
+        uColor: { value: new THREE.Color(def.ring.color) },
+      }),
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      vertexShader: `
+        varying vec3 vPos;
+        void main(){
+          vPos = position;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: NOISE_GLSL + `
+        uniform float uInner, uOuter, uTime;
+        uniform vec3 uColor;
+        varying vec3 vPos;
+        void main(){
+          float r = length(vPos.xy);
+          float t = (r - uInner) / (uOuter - uInner);
+          if (t < 0.0 || t > 1.0) discard;
+          float bands = 0.5 + 0.5 * snoise(vec3(t * 14.0, 0.0, uTime * 0.05));
+          float edge = smoothstep(0.0, 0.14, t) * smoothstep(1.0, 0.8, t);
+          vec3 col = uColor * (0.45 + 0.55 * bands);
+          float alpha = edge * (0.30 + 0.55 * bands);
+          gl_FragColor = vec4(col, alpha);
+        }
+      `,
+    });
+    const ring = new THREE.Mesh(ringGeo, ringMat);
+    ring.rotation.x = Math.PI / 2 - def.tilt;
+    pivot.add(ring);
+  }
+
+  // moons
+  const moons = [];
+  if (def.moons){
+    for (const m of def.moons){
+      const moonPivot = new THREE.Group();
+      pivot.add(moonPivot);
+      const moon = new THREE.Mesh(
+        new THREE.SphereGeometry(m.radius, 24, 24),
+        new THREE.MeshStandardMaterial({
+          color: new THREE.Color(m.color), roughness: 0.9, metalness: 0.0,
+          emissive: new THREE.Color(m.color), emissiveIntensity: 0.06,
+        })
+      );
+      moon.position.x = m.orbit;
+      moonPivot.add(moon);
+      moons.push({ pivot: moonPivot, speed: m.speed, phase: Math.random() * Math.PI * 2 });
+    }
+  }
+
+  planetMeshes.push(mesh);
+  planetSystems.push({
+    def, pivot, mesh, moons,
+    angle: Math.random() * Math.PI * 2,
+  });
+}
+
+/* ============================================================
+   7. THE COMET — a wanderer with a luminous tail
+   ============================================================ */
+const cometHead = new THREE.Mesh(
+  new THREE.SphereGeometry(0.32, 16, 16),
+  new THREE.MeshBasicMaterial({ color: '#dffaff' })
+);
+const cometGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+  map: cloudTex, color: new THREE.Color('#9af0ff'), transparent: true,
+  blending: THREE.AdditiveBlending, depthWrite: false,
+}));
+cometGlow.material.opacity = 0.65;
+cometGlow.scale.set(3.6, 3.6, 1);
+cometHead.add(cometGlow);
+scene.add(cometHead);
+
+const TRAIL_LEN = 140;
+const trailPositions = new Float32Array(TRAIL_LEN * 3);
+const trailColors = new Float32Array(TRAIL_LEN * 3);
+const trailGeo = new THREE.BufferGeometry();
+trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPositions, 3));
+trailGeo.setAttribute('color', new THREE.BufferAttribute(trailColors, 3));
+const cometTrail = new THREE.Line(trailGeo, new THREE.LineBasicMaterial({
+  vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+}));
+scene.add(cometTrail);
+const trailHistory = [];
+let cometAngle = Math.random() * Math.PI * 2;
+const cometTint = new THREE.Color('#7ae8ff');
+
+function updateComet(dt){
+  // eccentric ellipse, faster near the sun
+  const A = 105, B = 55, tiltY = 0.35;
+  const cx = Math.cos(cometAngle) * A - 38;
+  const cz = Math.sin(cometAngle) * B;
+  const r = Math.max(Math.hypot(cx, cz), 10);
+  cometAngle += dt * 9.0 / r;
+  const y = Math.sin(cometAngle * 0.9) * 9 + cx * tiltY * 0.18;
+  cometHead.position.set(cx, y, cz);
+
+  trailHistory.unshift(cometHead.position.clone());
+  if (trailHistory.length > TRAIL_LEN) trailHistory.pop();
+  for (let i = 0; i < TRAIL_LEN; i++){
+    const p = trailHistory[Math.min(i, trailHistory.length - 1)] || cometHead.position;
+    trailPositions[i*3] = p.x; trailPositions[i*3+1] = p.y; trailPositions[i*3+2] = p.z;
+    const fade = Math.pow(1 - i / TRAIL_LEN, 2.2);
+    trailColors[i*3] = cometTint.r * fade;
+    trailColors[i*3+1] = cometTint.g * fade;
+    trailColors[i*3+2] = cometTint.b * fade;
+  }
+  trailGeo.attributes.position.needsUpdate = true;
+  trailGeo.attributes.color.needsUpdate = true;
+}
+
+/* ============================================================
+   8. POST-PROCESSING — bloom, grain, vignette
+   ============================================================ */
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(
+  new THREE.Vector2(window.innerWidth, window.innerHeight),
+  0.72,  // strength
+  0.55,  // radius
+  0.62   // threshold
+);
+composer.addPass(bloom);
+
+const finishPass = new ShaderPass({
+  uniforms: {
+    tDiffuse: { value: null },
+    uTime: { value: 0 },
+  },
+  vertexShader: `
+    varying vec2 vUv;
+    void main(){
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: `
+    uniform sampler2D tDiffuse;
+    uniform float uTime;
+    varying vec2 vUv;
+    float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    void main(){
+      vec2 uv = vUv;
+      // gentle chromatic drift toward the edges
+      vec2 off = (uv - 0.5) * 0.0035;
+      vec3 col;
+      col.r = texture2D(tDiffuse, uv + off).r;
+      col.g = texture2D(tDiffuse, uv).g;
+      col.b = texture2D(tDiffuse, uv - off).b;
+      // vignette
+      float d = distance(uv, vec2(0.5));
+      col *= 1.0 - 0.42 * smoothstep(0.38, 0.85, d);
+      // film grain
+      col += (hash(uv * 917.0 + fract(uTime) * 371.0) - 0.5) * 0.028;
+      // soft lift so blacks stay velvety, not crushed
+      col = col * 0.985 + 0.006;
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `,
+});
+composer.addPass(finishPass);
+
+/* ============================================================
+   9. INTERACTION — hover names, click to follow
+   ============================================================ */
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+const labelEl = document.getElementById('label');
+const labelName = labelEl.querySelector('.name');
+const labelDesc = labelEl.querySelector('.desc');
+const labelQuote = labelEl.querySelector('.quote');
+const labelSource = labelEl.querySelector('.source');
+const focusNote = document.getElementById('focus-note');
+const focusName = focusNote.querySelector('b');
+
+let hovered = null;
+let followed = null;   // planet system being followed, or null
+let downPos = null;
+
+canvas.addEventListener('pointermove', (e) => {
+  pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+  pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+});
+canvas.addEventListener('pointerdown', (e) => {
+  downPos = [e.clientX, e.clientY];
+  canvas.classList.add('dragging');
+});
+canvas.addEventListener('pointerup', (e) => {
+  canvas.classList.remove('dragging');
+  if (!downPos) return;
+  const moved = Math.hypot(e.clientX - downPos[0], e.clientY - downPos[1]);
+  downPos = null;
+  if (moved > 6) return; // it was a drag, not a click
+  if (hovered){
+    followed = planetSystems.find(s => s.mesh === hovered) || null;
+    if (followed){
+      focusName.textContent = followed.def.name;
+      focusNote.classList.add('visible');
+    } else {
+      // clicking the sun returns the gaze to the heart of the system
+      focusNote.classList.remove('visible');
+    }
+  } else {
+    followed = null;
+    focusNote.classList.remove('visible');
+  }
+});
+
+// pause auto-rotation while the viewer explores, resume after a quiet spell
+let idleTimer = null;
+controls.addEventListener('start', () => {
+  controls.autoRotate = false;
+  if (idleTimer) clearTimeout(idleTimer);
+});
+controls.addEventListener('end', () => {
+  if (idleTimer) clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => { controls.autoRotate = true; }, 7000);
+});
+
+const worldPos = new THREE.Vector3();
+function updateHover(){
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObjects([...planetMeshes, sun], false);
+  const hit = hits.length ? hits[0].object : null;
+  if (hit !== hovered){
+    hovered = hit;
+    canvas.classList.toggle('hovering', !!hovered);
+    labelEl.classList.toggle('visible', !!hovered);
+    if (hovered){
+      const def = hovered.userData.def;
+      labelName.textContent = def.name;
+      labelDesc.textContent = def.desc;
+      labelQuote.textContent = def.quote || '';
+      labelSource.textContent = def.source || '';
+    }
+  }
+  if (hovered){
+    hovered.getWorldPosition(worldPos);
+    const projected = worldPos.clone().project(camera);
+    const x = (projected.x * 0.5 + 0.5) * window.innerWidth;
+    const y = (-projected.y * 0.5 + 0.5) * window.innerHeight;
+    const lift = hovered.userData.def.radius * 1.6;
+    const above = worldPos.clone().add(camera.up.clone().multiplyScalar(lift)).project(camera);
+    const yAbove = (-above.y * 0.5 + 0.5) * window.innerHeight;
+    const half = labelEl.offsetWidth / 2 + 10;
+    labelEl.style.left = Math.min(Math.max(x, half), window.innerWidth - half) + 'px';
+    labelEl.style.top = Math.max(Math.min(y, yAbove), labelEl.offsetHeight + 14) + 'px';
+  }
+}
+
+/* ============================================================
+   10. THE BREATH OF THE COSMOS — animation loop
+   ============================================================ */
+const followPoint = new THREE.Vector3();
+let viewW = 0, viewH = 0;
+function fitViewport(){
+  const w = window.innerWidth, h = window.innerHeight;
+  if (w === 0 || h === 0 || (w === viewW && h === viewH)) return;
+  viewW = w; viewH = h;
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+  composer.setSize(w, h);
+}
+function animate(){
+  requestAnimationFrame(animate);
+  fitViewport();
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.elapsedTime;
+
+  for (const u of timeUniforms) u.uTime.value = t;
+
+  // planetary motion
+  for (const sys of planetSystems){
+    sys.angle += dt * sys.def.speed * 0.55;
+    sys.pivot.position.set(
+      Math.cos(sys.angle) * sys.def.orbit,
+      0,
+      Math.sin(sys.angle) * sys.def.orbit
+    );
+    sys.mesh.rotation.y += dt * sys.def.spin;
+    for (const m of sys.moons){
+      m.pivot.rotation.y = t * m.speed + m.phase;
+    }
+  }
+
+  // the whole system breathes: an almost imperceptible vertical sway
+  orbitGroup.position.y = Math.sin(t * 0.1) * 0.8;
+  orbitGroup.rotation.y = t * 0.004;
+
+  sun.rotation.y = t * 0.02;
+  for (const sp of cloudSprites) sp.material.rotation += sp.userData.spin * dt;
+
+  // bloom gently pulses like a heartbeat
+  bloom.strength = 0.78 + Math.sin(t * 0.45) * 0.06;
+
+  updateComet(dt);
+
+  // camera follow
+  if (followed){
+    followed.mesh.getWorldPosition(followPoint);
+    controls.target.lerp(followPoint, 0.06);
+  } else {
+    controls.target.lerp(new THREE.Vector3(0, 0, 0), 0.03);
+  }
+
+  controls.update();
+  updateHover();
+  composer.render();
+}
+
+window.addEventListener('resize', fitViewport);
+
+// small console API (also used for automated verification)
+window.AURELIA = {
+  scene, camera, controls,
+  planets: planetSystems,
+  follow(name){
+    const sys = planetSystems.find(s => s.def.name === String(name).toUpperCase());
+    if (sys){
+      followed = sys;
+      focusName.textContent = sys.def.name;
+      focusNote.classList.add('visible');
+    }
+    return sys ? sys.def.name : null;
+  },
+  release(){ followed = null; focusNote.classList.remove('visible'); },
+  get following(){ return followed ? followed.def.name : null; },
+  get hovering(){ return hovered ? hovered.userData.def.name : null; },
+  _updateHover: updateHover,
+};
+
+animate();
+// lift the veil
+requestAnimationFrame(() => {
+  const veil = document.getElementById('veil');
+  veil.style.opacity = '0';
+  setTimeout(() => veil.remove(), 3000);
+});
+</script>
+</body>
+</html>
